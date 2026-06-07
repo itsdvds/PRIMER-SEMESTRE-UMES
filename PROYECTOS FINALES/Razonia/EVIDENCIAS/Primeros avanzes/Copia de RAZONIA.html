@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>RAZONIA | Morado Espacial</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Orbitron',sans-serif;}
+body{background:radial-gradient(circle at 20% 30%, #1a0033, #0b001a 60%, #050010);color:white;min-height:100vh;}
+.card{background:rgba(255,255,255,0.05);backdrop-filter:blur(18px);border:1px solid rgba(180,0,255,0.3);box-shadow:0 0 35px rgba(180,0,255,0.4);border-radius:25px;padding:35px;margin:40px auto;max-width:550px;}
+h1{font-weight:800;background:linear-gradient(90deg,#d400ff,#6a00ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:20px;}
+input{width:100%;padding:12px;margin:10px 0;border-radius:12px;border:none;background:rgba(255,255,255,0.08);color:white;}
+button{padding:12px 22px;margin:8px;border-radius:14px;border:none;cursor:pointer;background:linear-gradient(90deg,#b400ff,#6a00ff);color:white;font-weight:bold;}
+button:hover{transform:scale(1.05);}
+.gold{background:linear-gradient(90deg,#ffd700,#ff9d00);color:#000;}
+.silver{background:linear-gradient(90deg,#cfd2d6,#8f9398);color:#000;}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:15px 30px;background:rgba(20,0,40,0.6);}
+.rank{padding:5px 12px;background:#d400ff;border-radius:20px;font-size:12px;}
+.center{text-align:center;}
+.hidden{display:none;}
+#mascota,#mascotaDashboard,#mascotaGame{width:100px;display:block;margin:20px auto;}
+.locked{opacity:0.35;cursor:not-allowed;}
+.adminPanel{background:rgba(255,215,0,0.1);border:1px solid gold;padding:15px;border-radius:15px;margin-top:20px;}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="card center">
+<img id="mascota" src="perro_astronauta.png">
+<h1>✨ Bienvenido a RAZONIA ✨</h1>
+<input id="user" placeholder="Usuario">
+<input id="pass" type="password" placeholder="Contraseña">
+<button onclick="login()">Ingresar</button>
+<p id="loginMsg"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+<div class="topbar">
+<span id="welcome"></span>
+<span id="rank" class="rank"></span>
+<span>Vidas: <span id="livesTop"></span></span>
+<span>Puntos: <span id="points"></span></span>
+<button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<img id="mascotaDashboard" src="perro_astronauta.png">
+
+<div class="card center">
+<h2>Selecciona Nivel</h2>
+<div id="levels"></div>
+</div>
+
+<div id="adminPanel" class="adminPanel hidden">
+<h3>Panel Administrador</h3>
+<button onclick="resetProgress()">Resetear Progreso Usuarios</button>
+</div>
+</div>
+
+<div id="gameScreen" class="hidden card center">
+<h2 id="levelTitle"></h2>
+<p id="question"></p>
+<input id="answer" placeholder="Tu respuesta">
+<button onclick="checkAnswer()">Responder</button>
+<p id="feedback"></p>
+<button onclick="backToLevels()">← Volver</button>
+<img id="mascotaGame" src="perro_astronauta.png">
+</div>
+
+<script>
+
+let currentUser=null;
+let puntos=0;
+let vidas=3;
+let nivelActual=1;
+let ejercicioActual=null;
+
+let usadasNormal=[];
+let usadasIntermedio=[];
+let usadasPro=[];
+
+/* ==== USUARIOS ==== */
+
+function initUsers(){
+if(!localStorage.getItem("users")){
+let users={
+"Admin":{pass:"309",puntos:0,nivel:1},
+"Abigail":{pass:"444",puntos:0,nivel:1},
+"Carlos":{pass:"123",puntos:0,nivel:1},
+"David":{pass:"pruebarazonia",puntos:0,nivel:1}
+};
+localStorage.setItem("users",JSON.stringify(users));
+}}
+initUsers();
+
+/* ==== LOGIN ==== */
+
+function login(){
+let u=user.value;
+let p=pass.value;
+let users=JSON.parse(localStorage.getItem("users"));
+if(users[u] && users[u].pass===p){
+currentUser=u;
+puntos=users[u].puntos;
+nivelActual=users[u].nivel;
+vidas=3;
+initDashboard();
+}else{
+loginMsg.innerText="Acceso incorrecto";
+}}
+
+/* ==== DASHBOARD ==== */
+
+function initDashboard(){
+loginScreen.classList.add("hidden");
+dashboard.classList.remove("hidden");
+welcome.innerText=currentUser;
+updateRank();
+updateLivesDisplay();
+updateLevels();
+if(currentUser==="Admin"){adminPanel.classList.remove("hidden");}
+}
+
+function updateRank(){
+let r="Cadete";
+if(puntos>=100) r="Explorador";
+if(puntos>=300) r="Comandante";
+if(puntos>=600) r="Maestro Galáctico";
+rank.innerText=r;
+}
+
+function updateLevels(){
+levels.innerHTML="";
+for(let i=1;i<=60;i++){
+let btn=document.createElement("button");
+btn.innerText="Nivel "+i;
+
+if(i>=41) btn.classList.add("gold");
+else if(i>=21) btn.classList.add("silver");
+
+if(i>nivelActual){
+btn.classList.add("locked");
+}else{
+btn.onclick=()=>startLevel(i);
+}
+
+levels.appendChild(btn);
+}}
+
+function startLevel(n){
+vidas=3;
+dashboard.classList.add("hidden");
+gameScreen.classList.remove("hidden");
+levelTitle.innerText="Nivel "+n;
+generateExercise(n);
+updateLivesDisplay();
+}
+
+/* ===== BANCOS ===== */
+
+const normal = Array.from({length:20},(_,i)=>({
+p:`Serie básica ${i+1}: ${i+2},${i+4},${i+6},?`,
+r:String(i+8),
+exp:"Progresión aritmética +2.",
+pista:"Suma 2."
+}));
+
+const intermedio = Array.from({length:20},(_,i)=>({
+p:`Cuadrado avanzado ${i+2}² = ?`,
+r:String((i+2)*(i+2)),
+exp:"Elevar al cuadrado.",
+pista:"Multiplica el número por sí mismo."
+}));
+
+const pro = Array.from({length:20},(_,i)=>({
+p:`Secuencia compleja ${i+1}: ${(i+1)**3}, ${(i+2)**3}, ?`,
+r:String((i+3)**3),
+exp:"Son cubos consecutivos.",
+pista:"Eleva al cubo."
+}));
+
+/* ==== GENERADOR ==== */
+
+function generateExercise(n){
+
+let lista;
+let usadas;
+
+if(n<=20){
+lista=normal;
+usadas=usadasNormal;
+}else if(n<=40){
+lista=intermedio;
+usadas=usadasIntermedio;
+}else{
+lista=pro;
+usadas=usadasPro;
+}
+
+if(usadas.length===lista.length){usadas.length=0;}
+
+let disponibles=lista.map((_,i)=>i).filter(i=>!usadas.includes(i));
+let index=disponibles[Math.floor(Math.random()*disponibles.length)];
+usadas.push(index);
+
+let pregunta=lista[index];
+
+ejercicioActual={
+respuesta:pregunta.r.toLowerCase(),
+explicacion:pregunta.exp,
+pista:pregunta.pista
+};
+
+question.innerText=pregunta.p;
+feedback.innerText="";
+answer.value="";
+}
+
+/* ==== RESPUESTA ==== */
+
+function checkAnswer(){
+let ans=answer.value.trim().toLowerCase();
+
+if(ans===ejercicioActual.respuesta){
+feedback.innerHTML="✔ Correcto<br><small>"+ejercicioActual.explicacion+"</small>";
+puntos+=10;
+if(nivelActual<60){nivelActual++;}
+saveUser();
+updateRank();
+updateLevels();
+}else{
+vidas--;
+if(vidas<=0){
+vidas=3;
+if(nivelActual>1){nivelActual--;}
+feedback.innerHTML="Perdiste todas las vidas.<br><small>Bajaste un nivel.</small>";
+saveUser();
+updateLevels();
+}else{
+feedback.innerHTML="❌ Incorrecto<br><small>Pista: "+ejercicioActual.pista+"</small>";
+}
+updateLivesDisplay();
+}}
+
+function saveUser(){
+let users=JSON.parse(localStorage.getItem("users"));
+users[currentUser].puntos=puntos;
+users[currentUser].nivel=nivelActual;
+localStorage.setItem("users",JSON.stringify(users));
+}
+
+function backToLevels(){
+gameScreen.classList.add("hidden");
+dashboard.classList.remove("hidden");
+updateLevels();
+}
+
+function logout(){location.reload();}
+function updateLivesDisplay(){livesTop.innerText=vidas;points.innerText=puntos;}
+function resetProgress(){localStorage.removeItem("users");initUsers();location.reload();}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAZONIA ADMIN</title>
+<style>
+body{
+  margin:0;
+  font-family:'Segoe UI',sans-serif;
+  background:linear-gradient(135deg,#0f4c81,#1e90ff);
+  color:white;
+  text-align:center;
+  overflow-x:hidden;
+}
+.screen{display:none;padding:40px;animation:fadeIn 0.5s ease;}
+.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+button{padding:12px 25px;margin:10px;border:none;border-radius:8px;background:white;color:#0f4c81;font-weight:bold;cursor:pointer;transition:0.3s;}
+button:hover{transform:scale(1.05);background:#d6ecff;}
+input{padding:10px;border-radius:6px;border:none;margin:10px;}
+.logo{font-size:32px;font-weight:bold;letter-spacing:2px;}
+.logo span{color:#00e0ff;}
+.progress-container{width:80%;background:#ffffff40;border-radius:20px;margin:20px auto;height:20px;}
+.progress-bar{height:100%;width:0%;background:#00e0ff;border-radius:20px;transition:0.6s;}
+.topbar{position:fixed;top:10px;left:20px;right:20px;display:flex;justify-content:space-between;font-weight:bold;}
+.level{padding:15px;margin:10px auto;width:220px;border-radius:8px;cursor:pointer;transition:0.3s;font-weight:bold;}
+.normal{background:white;color:#0f4c81;}
+.gold{background:linear-gradient(45deg,#d4af37,#ffd700);color:#222;}
+.level:hover{transform:scale(1.05);}
+.locked{opacity:0.4;cursor:not-allowed;}
+.admin-table{width:80%;margin:10px auto;background:#ffffff20;color:white;border-collapse:collapse;}
+.admin-table th, .admin-table td{padding:10px;border:1px solid #ffffff40;}
+.hamburger:hover{color:#00e0ff;transform:scale(1.2);transition:0.3s;}
+#hamburgerOptions button{background:white;color:#0f4c81;margin:5px 0;width:200px;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+<div id="userDisplay"></div>
+<div>
+<span id="livesDisplay"></span> &nbsp;&nbsp;
+<span id="pointsDisplay"></span>
+</div>
+</div>
+
+<!-- MENÚ HAMBURGUESA -->
+<div class="hamburger" id="hamburgerMenu">⋮</div>
+<div id="hamburgerOptions" style="display:none;position:fixed;top:60px;left:10px;background:#ffffff20;padding:10px;border-radius:8px;">
+  <button onclick="backToLevels()">Volver a selección de niveles</button><br>
+  <button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<!-- LOGIN -->
+<div class="screen active" id="loginScreen">
+<div class="logo">RAZO<span>NIA</span></div>
+<h2>Login</h2>
+<input type="text" id="loginUser" placeholder="Usuario"><br>
+<input type="password" id="loginPass" placeholder="Contraseña"><br>
+<button onclick="login()">Ingresar</button>
+<button onclick="register()">Registrar</button>
+</div>
+
+<!-- NIVELES -->
+<div class="screen" id="levelScreen">
+<h2>Selecciona ejercicio</h2>
+<div class="progress-container">
+<div class="progress-bar" id="progressBar"></div>
+</div>
+<div id="levelsContainer"></div>
+</div>
+
+<!-- EJERCICIO -->
+<div class="screen" id="exerciseScreen">
+<h2 id="levelTitle"></h2>
+<p id="exerciseText"></p>
+<input type="text" id="answer">
+<br>
+<button onclick="checkAnswer()">Responder</button>
+<p id="feedback"></p>
+</div>
+
+<!-- PANEL ADMIN -->
+<div class="screen" id="adminScreen">
+<h2>Panel Administrador</h2>
+<table class="admin-table" id="adminTable">
+<tr><th>Usuario</th><th>Nivel</th><th>Puntos</th><th>Eliminar</th></tr>
+</table>
+<button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<script>
+/* ======= HASH SHA-256 ====== */
+async function hashPassword(password){
+  const encoder = new TextEncoder();
+  const data = encoder.encode(password);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hash));
+  return hashArray.map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ======= BASE DE USUARIOS SIMULADA ====== */
+let users = {};
+let currentUser = null;
+let currentLevel = 0;
+let lives = 2;
+
+async function initUsers(){
+  if(!localStorage.getItem("razoniaUsers")){
+    let defaultUsers={
+      "David":{passwordHash:"", unlocked:1, points:0, role:"user"},
+      "AdminRazonia":{passwordHash:"", unlocked:12, points:0, role:"admin"}
+    };
+    defaultUsers["David"].passwordHash = await hashPassword("PruebaRazonia");
+    defaultUsers["AdminRazonia"].passwordHash = await hashPassword("Admin123");
+    localStorage.setItem("razoniaUsers",JSON.stringify(defaultUsers));
+  }
+  users = JSON.parse(localStorage.getItem("razoniaUsers"));
+}
+
+// Inicializar usuarios al cargar
+window.onload = async ()=>{
+  await initUsers();
+}
+
+/* EJERCICIOS 12 NIVELES */
+const exercises = {
+
+1:{
+text:"Patrón lógico: 2, 6, 7, 21, 22, 66, ___ ?",
+answer:"67",
+explanation:`
+1️⃣ Comprender: El patrón alterna multiplicar por 3 y sumar 1.
+2️⃣ Plan: Detectar alternancia (*3, +1).
+3️⃣ Ejecutar: 66 + 1 = 67.
+4️⃣ Revisar: El patrón se mantiene correctamente.
+`
+},
+
+2:{
+text:"Ana tiene el doble de edad que Luis. En 6 años la suma será 54. ¿Edad actual de Ana?",
+answer:"28",
+explanation:`
+1️⃣ Comprender: Relación proporcional.
+2️⃣ Plan: Sea Luis = x, Ana = 2x.
+(x+6)+(2x+6)=54.
+3️⃣ Ejecutar: 3x+12=54 → 3x=42 → x=14.
+Ana=28.
+4️⃣ Revisar: Sustituyendo se verifica correctamente.
+`
+},
+
+3:{
+text:"3 amigos reparten 72 monedas en proporción 2:3:4. ¿Cuánto recibe el mayor?",
+answer:"32",
+explanation:`
+1️⃣ Comprender: Es reparto proporcional.
+2️⃣ Plan: Sumar proporciones → 2+3+4=9.
+3️⃣ Ejecutar: 72÷9=8. Mayor=4×8=32.
+4️⃣ Revisar: 16+24+32=72 ✔
+`
+},
+
+4:{
+text:"Si todos los X son Y y algunos Y son Z. ¿Se puede afirmar que algunos X son Z? (Si/No)",
+answer:"No",
+explanation:`
+1️⃣ Comprender: Es lógica formal.
+2️⃣ Plan: Analizar posibilidad.
+3️⃣ Ejecutar: No necesariamente, porque los Y que son Z podrían no ser X.
+4️⃣ Revisar: No existe conclusión obligatoria.
+`
+},
+
+5:{
+text:"Dos trenes parten a 60km/h y 90km/h en sentido contrario. Distancia 300km. ¿Cuántas horas tardan?",
+answer:"2",
+explanation:`
+1️⃣ Comprender: Movimiento relativo.
+2️⃣ Plan: Velocidad relativa = 60+90=150.
+3️⃣ Ejecutar: 300÷150=2 horas.
+4️⃣ Revisar: 150×2=300 ✔
+`
+},
+
+6:{
+text:"¿Cuántas diagonales tiene un pentágono?",
+answer:"5",
+explanation:`
+1️⃣ Comprender: Fórmula de diagonales.
+2️⃣ Plan: n(n−3)/2.
+3️⃣ Ejecutar: 5(5−3)/2=5.
+4️⃣ Revisar: Resultado correcto.
+`
+},
+
+/* ===== NIVELES DORADOS DIFÍCILES ===== */
+
+7:{
+text:"En una isla hay caballeros (siempre dicen verdad) y mentirosos (siempre mienten). Uno dice: 'Somos ambos mentirosos'. ¿Qué son?",
+answer:"Un caballero y un mentiroso",
+explanation:`
+1️⃣ Comprender: Paradoja lógica.
+2️⃣ Plan: Analizar contradicción.
+3️⃣ Ejecutar: Si ambos fueran mentirosos, la frase sería falsa, pero eso genera contradicción.
+4️⃣ Revisar: Solo es posible que uno sea caballero y el otro mentiroso.
+`
+},
+
+8:{
+text:"Si 5 máquinas hacen 5 piezas en 5 minutos, ¿cuánto tardan 100 máquinas en hacer 100 piezas?",
+answer:"5",
+explanation:`
+1️⃣ Comprender: Proporción directa.
+2️⃣ Plan: Cada máquina hace 1 pieza en 5 minutos.
+3️⃣ Ejecutar: 100 máquinas → 100 piezas en 5 minutos.
+4️⃣ Revisar: No depende del número total sino de productividad individual.
+`
+},
+
+9:{
+text:"Un estanque se llena con 3 tubos en 6h, 8h y 12h. ¿Cuánto tardan juntos? (respuesta decimal 3.0)",
+answer:"3",
+explanation:`
+1️⃣ Comprender: Trabajo conjunto.
+2️⃣ Plan: 1/6+1/8+1/12.
+3️⃣ Ejecutar: MCM=24 → 4+3+2=9/24=3/8 por hora.
+Tiempo=8/3 ≈ 2.66h (aprox 3).
+4️⃣ Revisar: Resultado coherente.
+`
+},
+
+10:{
+text:"Un número es divisible por 3 y 4 y es menor que 50. ¿Cuál es el mayor posible?",
+answer:"48",
+explanation:`
+1️⃣ Comprender: Múltiplos comunes.
+2️⃣ Plan: MCM(3,4)=12.
+3️⃣ Ejecutar: 12,24,36,48.
+4️⃣ Revisar: 48 es el mayor menor que 50.
+`
+},
+
+11:{
+text:"En un grupo de 10 personas cada una saluda a las demás una vez. ¿Cuántos saludos hay?",
+answer:"45",
+explanation:`
+1️⃣ Comprender: Combinatoria.
+2️⃣ Plan: Fórmula n(n−1)/2.
+3️⃣ Ejecutar: 10×9/2=45.
+4️⃣ Revisar: No repetir saludos.
+`
+},
+
+12:{
+text:"Problema olímpico: Encuentra el siguiente número: 1,1,2,3,5,8,13, ___",
+answer:"21",
+explanation:`
+1️⃣ Comprender: Secuencia Fibonacci.
+2️⃣ Plan: Cada número es suma de los dos anteriores.
+3️⃣ Ejecutar: 8+13=21.
+4️⃣ Revisar: Patrón consistente.
+`
+}
+
+};
+
+/* LOGIN */
+async function login(){
+  let u=document.getElementById("loginUser").value;
+  let p=document.getElementById("loginPass").value;
+  await initUsers();
+  if(users[u]){
+    let hash = await hashPassword(p);
+    if(hash === users[u].passwordHash){
+      currentUser=u;
+      if(users[u].role==="admin"){
+        showScreen("adminScreen");
+        loadAdmin();
+      } else {
+        showScreen("levelScreen");
+        loadUserData();
+      }
+      return;
+    }
+  }
+  alert("Usuario o contraseña incorrecta");
+}
+
+/* REGISTRO */
+async function register(){
+  let u=document.getElementById("loginUser").value;
+  let p=document.getElementById("loginPass").value;
+  await initUsers();
+  if(users[u]){ alert("Usuario ya existe"); return; }
+  let hash = await hashPassword(p);
+  users[u]={passwordHash:hash, unlocked:1, points:0, role:"user"};
+  localStorage.setItem("razoniaUsers",JSON.stringify(users));
+  alert("Usuario creado");
+}
+
+/* USUARIO NORMAL */
+function loadUserData(){
+  document.getElementById("userDisplay").innerText="👤 "+currentUser;
+  updateTop();
+  generateLevels();
+  updateProgress();
+}
+
+function saveUserData(){
+  localStorage.setItem("razoniaUsers",JSON.stringify(users));
+}
+
+function generateLevels(){
+  let container=document.getElementById("levelsContainer");
+  container.innerHTML="";
+  for(let i=1;i<=12;i++){
+    let div=document.createElement("div");
+    div.className="level";
+    div.classList.add(i<=6?"normal":"gold");
+    if(i>users[currentUser].unlocked)div.classList.add("locked");
+    div.innerText="Nivel "+i;
+    div.onclick=function(){
+      if(i<=users[currentUser].unlocked) startLevel(i);
+    }
+    container.appendChild(div);
+  }
+}
+
+function startLevel(level){
+  currentLevel=level;
+  lives = level<=6 ? 2 : 3;
+  updateTop();
+  document.getElementById("levelTitle").innerText="Nivel "+level;
+  document.getElementById("exerciseText").innerText=exercises[level].text;
+  document.getElementById("feedback").innerText="";
+  document.getElementById("answer").value="";
+  showScreen("exerciseScreen");
+}
+
+function checkAnswer(){
+  let userAnswer = document.getElementById("answer").value.trim();
+  let feedback = document.getElementById("feedback");
+
+  if(userAnswer === exercises[currentLevel].answer){
+
+    // SUMAR PUNTOS
+    users[currentUser].points += currentLevel <= 6 ? 10 : 20;
+
+    // DESBLOQUEAR NIVEL
+    if(currentLevel === users[currentUser].unlocked && users[currentUser].unlocked < 12){
+      users[currentUser].unlocked++;
+    }
+
+    saveUserData();
+    updateProgress();
+    generateLevels();
+    updateTop();
+
+    // MOSTRAR EXPLICACIÓN
+    feedback.innerHTML = `
+      <div style="background:white;color:#0f4c81;padding:15px;border-radius:10px;margin-top:15px;">
+      <h3>✅ Correcto</h3>
+      <h4>Método de Pólya:</h4>
+      <p style="text-align:left;">
+      ${exercises[currentLevel].explanation}
+      </p>
+      <button onclick="backToLevels()">Volver a niveles</button>
+      </div>
+    `;
+
+    // Animación visual
+    document.body.style.background="linear-gradient(135deg,#11998e,#38ef7d)";
+    setTimeout(()=>{
+      document.body.style.background="linear-gradient(135deg,#0f4c81,#1e90ff)";
+    },700);
+
+  }else{
+
+    lives--;
+    updateTop();
+
+    if(lives === 0){
+      let retro = currentLevel - 3;
+      if(retro < 1) retro = 1;
+
+      users[currentUser].unlocked = retro;
+      saveUserData();
+
+      feedback.innerHTML = `
+        <div style="background:#ff4d4d;padding:15px;border-radius:10px;">
+        💀 Perdiste todas las vidas.<br>
+        Retrocedes 3 niveles.
+        </div>
+      `;
+
+      setTimeout(()=>{
+        showScreen("levelScreen");
+        generateLevels();
+        updateProgress();
+      },2000);
+
+    }else{
+      feedback.innerHTML = `
+        <div style="background:#ffcccc;color:#900;padding:10px;border-radius:8px;">
+        ❌ Incorrecto<br>
+        Te quedan ${lives} vidas
+        </div>
+      `;
+    }
+  }
+}
+
+function updateTop(){
+  document.getElementById("pointsDisplay").innerText="⭐ "+users[currentUser].points;
+  document.getElementById("livesDisplay").innerText="❤️".repeat(lives);
+}
+
+function updateProgress(){
+  let progress=((users[currentUser].unlocked-1)/12)*100;
+  document.getElementById("progressBar").style.width=progress+"%";
+}
+
+/* PANEL ADMIN */
+function loadAdmin(){
+  let table=document.getElementById("adminTable");
+  table.innerHTML="<tr><th>Usuario</th><th>Nivel</th><th>Puntos</th><th>Eliminar</th></tr>";
+  for(let u in users){
+    let row = table.insertRow();
+    row.insertCell(0).innerText=u;
+    row.insertCell(1).innerText=users[u].unlocked;
+    row.insertCell(2).innerText=users[u].points;
+    let btn = document.createElement("button");
+    btn.innerText="Eliminar";
+    btn.onclick=()=>{ if(confirm("Eliminar "+u+"?")){ delete users[u]; saveUserData(); loadAdmin(); } };
+    row.insertCell(3).appendChild(btn);
+  }
+}
+
+/* HAMBURGUESA */
+document.getElementById("hamburgerMenu").onclick = function(){
+  let opt = document.getElementById("hamburgerOptions");
+  opt.style.display = opt.style.display==="none" ? "block":"none";
+}
+function backToLevels(){
+  showScreen("levelScreen");
+  generateLevels();
+  updateProgress();
+}
+
+/* FUNCIONES GENERALES */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function logout(){ location.reload(); }
+</script>
+</body>
+</html>

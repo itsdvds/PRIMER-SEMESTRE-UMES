@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MindUp - Destrezas de Pensamiento</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #f7f7f7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.app {
+    background: white;
+    width: 400px;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+}
+
+h1 {
+    text-align: center;
+    color: #58cc02;
+}
+
+.progress {
+    height: 10px;
+    background: #eee;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+
+.progress-bar {
+    height: 10px;
+    width: 33%;
+    background: #58cc02;
+    border-radius: 10px;
+    transition: 0.4s;
+}
+
+.question {
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #58cc02;
+    color: white;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #46a302;
+}
+
+.feedback {
+    margin-top: 15px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+    <h1>RAZONIA</h1>
+    <div class="progress">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div id="content"></div>
+</div>
+
+<script>
+
+let level = 0;
+
+const exercises = [
+
+{
+title: "Nivel 1",
+problem: "Si un número multiplicado por 3 da 18, ¿cuál es el número?",
+steps: [
+"1️⃣ Comprender: ¿Qué se está preguntando?",
+"2️⃣ Plan: Plantea la ecuación 3x = 18",
+"3️⃣ Resolver: x = 18 ÷ 3",
+"4️⃣ Revisar: 3(6) = 18 ✔"
+],
+answer: "6"
+},
+
+{
+title: "Nivel 2",
+problem: "Ana tiene el doble de edad que Luis. Si Luis tiene 7 años, ¿cuántos años tiene Ana?",
+steps: [
+"1️⃣ Comprender: Identifica la relación entre edades.",
+"2️⃣ Plan: Edad de Ana = 2 × 7",
+"3️⃣ Resolver: 2 × 7 = 14",
+"4️⃣ Revisar: 14 es el doble de 7 ✔"
+],
+answer: "14"
+},
+
+{
+title: "Nivel 3",
+problem: "En una secuencia: 2, 4, 8, 16, ¿cuál es el siguiente número?",
+steps: [
+"1️⃣ Comprender: Observa el patrón.",
+"2️⃣ Plan: Cada número se multiplica por 2.",
+"3️⃣ Resolver: 16 × 2 = 32",
+"4️⃣ Revisar: 2,4,8,16,32 ✔"
+],
+answer: "32"
+}
+
+];
+
+function loadExercise() {
+    const content = document.getElementById("content");
+    const progressBar = document.getElementById("progressBar");
+
+    if(level >= exercises.length){
+        content.innerHTML = "<h2>🎉 ¡Has completado los 3 niveles!</h2>";
+        progressBar.style.width = "100%";
+        return;
+    }
+
+    progressBar.style.width = ((level+1) / 3) * 100 + "%";
+
+    content.innerHTML = `
+        <h3>${exercises[level].title}</h3>
+        <div class="question">${exercises[level].problem}</div>
+        <input type="text" id="userAnswer" placeholder="Escribe tu respuesta" style="width:100%; padding:8px; border-radius:5px; border:1px solid #ccc;">
+        <button onclick="checkAnswer()">Verificar</button>
+        <div class="feedback" id="feedback"></div>
+    `;
+}
+
+function checkAnswer(){
+    const userAnswer = document.getElementById("userAnswer").value;
+    const feedback = document.getElementById("feedback");
+
+    if(userAnswer === exercises[level].answer){
+        feedback.innerHTML = "✅ Correcto<br>" + exercises[level].steps.join("<br>");
+        level++;
+        setTimeout(loadExercise, 3000);
+    } else {
+        feedback.innerHTML = "❌ Intenta nuevamente. Analiza el problema usando el método de Polya.";
+    }
+}
+
+loadExercise();
+
+</script>
+
+</body>
+</html>
